@@ -68,6 +68,11 @@
 </head>
 <body>
 
+    <!-- Audio : Musique douce qui se lance au moment de l'auto-zoom -->
+    <audio id="bg-music" loop>
+        <source src="anniv.mp3">
+    </audio>
+
     <!-- Canvas pour le dessin 2D des Emojis -->
     <canvas id="fractalCanvas"></canvas>
 
@@ -132,6 +137,7 @@
         const iconPlay = document.getElementById('icon-play');
         const iconPause = document.getElementById('icon-pause');
         const speedSlider = document.getElementById('speed-slider');
+        const bgMusic = document.getElementById('bg-music');
 
         let isAppStarted = false;
         let isAutoZooming = false;
@@ -140,6 +146,10 @@
 
         startBtn.addEventListener('click', () => {
             startModal.style.opacity = '0';
+            
+            // On prépare le volume de la musique pour qu'elle soit douce
+            bgMusic.volume = 0.4;
+
             setTimeout(() => {
                 startModal.style.display = 'none';
                 uiContainer.style.opacity = '1';
@@ -155,10 +165,16 @@
                 btnAutozoom.classList.add('btn-active');
                 iconPlay.classList.add('hidden');
                 iconPause.classList.remove('hidden');
+                
+                // Lancement de l'audio au moment d'appuyer sur Play
+                bgMusic.play().catch(e => console.log("Audio bloqué :", e));
             } else {
                 btnAutozoom.classList.remove('btn-active');
                 iconPlay.classList.remove('hidden');
                 iconPause.classList.add('hidden');
+                
+                // Pause de l'audio
+                bgMusic.pause();
             }
         });
 
@@ -348,8 +364,8 @@
             }
 
             // 3. Limite de profondeur par taille : On ignore les très petites fleurs (boost de perfs)
-            const MIN_SIZE = 4;
-            const FADE_SIZE = 25; // Taille à partir de laquelle la fleur est totalement opaque
+            const MIN_SIZE = 15; // Augmenté (avant: 4) pour retarder considérablement l'apparition
+            const FADE_SIZE = 45; // Augmenté (avant: 25) pour un fondu plus lent et plus doux
             
             if (drawnSize < MIN_SIZE) return; 
 
