@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Fractalina - Pour Carolina</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #050010;
+            color: white;
+            font-family: 'Poppins', sans-serif;
+            touch-action: none; /* Empêche le défilement natif sur mobile */
+        }
+        
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+            cursor: grab;
+        }
+
+        canvas:active {
+            cursor: grabbing;
+        }
+
+        .title-font {
+            font-family: 'Great Vibes', cursive;
+        }
+
+        /* Effet de flou en arrière-plan pour l'interface */
+        .glass-panel {
+            background: rgba(20, 10, 30, 0.6);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* Animations */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .fade-in {
+            animation: fadeIn 1.5s ease-out forwards;
+        }
+
+        @keyframes pulse-glow {
+            0%, 100% { text-shadow: 0 0 10px rgba(255, 105, 180, 0.5), 0 0 20px rgba(255, 105, 180, 0.3); }
+            50% { text-shadow: 0 0 20px rgba(255, 105, 180, 0.8), 0 0 40px rgba(255, 105, 180, 0.5); }
+        }
+        .glowing-text {
+            animation: pulse-glow 3s infinite;
+        }
+        
+        #ui-container {
+            transition: opacity 0.8s ease-in-out;
+        }
+
+        .btn-active {
+            background-color: rgba(236, 72, 153, 0.5) !important;
+            box-shadow: 0 0 15px rgba(236, 72, 153, 0.6);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Canvas pour le dessin 2D des Emojis -->
+    <canvas id="fractalCanvas"></canvas>
+
+    <!-- Overlay d'accueil -->
+    <div id="startModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm transition-opacity duration-1000">
+        <div class="text-center p-8 max-w-lg mx-4 glass-panel rounded-3xl fade-in shadow-2xl shadow-pink-900/50">
+            <h1 class="text-6xl md:text-8xl title-font mb-4 text-pink-400 glowing-text">Fractalina</h1>
+            <p class="text-lg md:text-xl font-light mb-8 text-pink-100 leading-relaxed">
+                Une fleur infinie, générée par magie,<br>créée spécialement pour toi, Carolina.
+            </p>
+            <button id="startBtn" class="px-8 py-3 bg-gradient-to-r from-pink-600 to-purple-600 rounded-full text-white font-semibold text-lg hover:from-pink-500 hover:to-purple-500 transform hover:scale-105 transition-all shadow-lg shadow-pink-500/30">
+                Explorer l'infini
+            </button>
+        </div>
+    </div>
+
+    <!-- Interface utilisateur (Contrôles) -->
+    <div id="ui-container" class="fixed bottom-0 left-0 right-0 p-6 z-40 flex flex-col items-center pointer-events-none opacity-0">
+        <h2 class="text-4xl title-font text-white/90 mb-3 drop-shadow-md">Fractalina</h2>
+        <div class="glass-panel rounded-full px-6 py-3 flex gap-4 pointer-events-auto items-center shadow-lg shadow-pink-900/30">
+            
+            <!-- Bouton Auto-Zoom -->
+            <button id="btn-autozoom" class="flex flex-col items-center justify-center w-12 h-12 rounded-full bg-pink-500/20 hover:bg-pink-500/40 transition-all text-pink-200" title="Activer/Désactiver le voyage automatique">
+                <svg id="icon-play" class="w-6 h-6 ml-1" fill="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
+                </svg>
+                <svg id="icon-pause" class="w-6 h-6 hidden" fill="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 9v6m4-6v6"/>
+                </svg>
+            </button>
+
+            <!-- Bouton Réinitialiser -->
+            <button id="btn-reset" class="flex flex-col items-center justify-center w-12 h-12 rounded-full bg-purple-500/20 hover:bg-purple-500/40 transition-all text-purple-200" title="Retour à la fleur principale">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+            </button>
+
+            <!-- Séparateur -->
+            <div class="w-px h-8 bg-pink-500/30 mx-2"></div>
+
+            <!-- Curseur de Vitesse -->
+            <div class="flex items-center gap-2" title="Vitesse du voyage">
+                <svg class="w-4 h-4 text-pink-300/70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                </svg>
+                <input type="range" id="speed-slider" min="1" max="40" value="8" class="w-20 md:w-32 accent-pink-500 cursor-pointer">
+            </div>
+
+        </div>
+        <p class="text-pink-200/60 text-xs mt-4 text-center font-light">Glisse pour naviguer • Utilise tes doigts ou la molette pour zoomer</p>
+    </div>
+
+    <!-- Scripts de Rendu Fractal 2D -->
+    <script>
+        // --- GESTION DE L'INTERFACE ---
+        const startModal = document.getElementById('startModal');
+        const startBtn = document.getElementById('startBtn');
+        const uiContainer = document.getElementById('ui-container');
+        const btnAutozoom = document.getElementById('btn-autozoom');
+        const btnReset = document.getElementById('btn-reset');
+        const iconPlay = document.getElementById('icon-play');
+        const iconPause = document.getElementById('icon-pause');
+        const speedSlider = document.getElementById('speed-slider');
+
+        let isAppStarted = false;
+        let isAutoZooming = false;
+        let needsRender = true; // Optimisation: force un rendu seulement quand nécessaire
+        let autoZoomSpeed = 1.008; // Vitesse par défaut
+
+        startBtn.addEventListener('click', () => {
+            startModal.style.opacity = '0';
+            setTimeout(() => {
+                startModal.style.display = 'none';
+                uiContainer.style.opacity = '1';
+                isAppStarted = true;
+                needsRender = true; // Lancement du rendu initial
+            }, 1000);
+        });
+
+        btnAutozoom.addEventListener('click', () => {
+            isAutoZooming = !isAutoZooming;
+            needsRender = true; // Relance le rendu si on active le mouvement
+            if (isAutoZooming) {
+                btnAutozoom.classList.add('btn-active');
+                iconPlay.classList.add('hidden');
+                iconPause.classList.remove('hidden');
+            } else {
+                btnAutozoom.classList.remove('btn-active');
+                iconPlay.classList.remove('hidden');
+                iconPause.classList.add('hidden');
+            }
+        });
+
+        btnReset.addEventListener('click', () => {
+            targetZoom = 0.5; // Zoom arrière suffisant pour voir la première fleur entière
+            targetOffset = { x: 0, y: 0 };
+            needsRender = true;
+            if (isAutoZooming) btnAutozoom.click();
+        });
+
+        // Mise à jour de la vitesse en direct
+        speedSlider.addEventListener('input', (e) => {
+            // Transforme la valeur du curseur (1 à 40) en multiplicateur (1.001 à 1.040)
+            autoZoomSpeed = 1 + (parseInt(e.target.value) / 1000);
+            if (isAutoZooming) needsRender = true;
+        });
+
+        // --- CONFIGURATION CANVAS 2D ---
+        const canvas = document.getElementById('fractalCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // La liste des fleurs, dans l'ordre demandé
+        const emojisList = ['🌸', '🌻', '🌹', '🌺', '🌷', '🌼', '🪷', '🏵️', '💐', '💮'];
+        const prerenderedEmojis = [];
+        const PRE_SIZE = 128; // Résolution massive (1024x1024) pour éviter la pixellisation sans lag
+
+        // Pré-rendu des emojis dans des canvas invisibles pour de meilleures performances
+        function initEmojis() {
+            for (let char of emojisList) {
+                const c = document.createElement('canvas');
+                c.width = PRE_SIZE;
+                c.height = PRE_SIZE;
+                const x = c.getContext('2d');
+                x.imageSmoothingEnabled = true;
+                x.imageSmoothingQuality = 'high';
+                
+                x.font = `${PRE_SIZE * 0.75}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+                x.textAlign = 'center';
+                x.textBaseline = 'middle';
+                
+                // Léger ombrage pour donner de la profondeur à l'assemblage
+                x.shadowColor = 'rgba(0, 0, 0, 0.4)';
+                x.shadowBlur = 15;
+                x.shadowOffsetY = 8;
+                
+                x.fillText(char, PRE_SIZE / 2, PRE_SIZE / 2);
+                prerenderedEmojis.push(c);
+            }
+        }
+        initEmojis();
+
+        // --- ETAT ET VARIABLES DE NAVIGATION ---
+        let zoom = 0.5;
+        let targetZoom = 0.5;
+        let offset = { x: 0, y: 0 };
+        let targetOffset = { x: 0, y: 0 };
+        
+        let isDragging = false;
+        let lastMouse = { x: 0, y: 0 };
+        let lastTouchDistance = null;
+
+        // Paramètres de la fractale géométrique
+        const BASE_SIZE = 800;      // Taille de la fleur racine
+        const CHILD_RATIO = 0.35;   // Taille de la fleur enfant par rapport au parent
+        const RADIUS_RATIO = 0.32;  // Distance des pétales par rapport au centre
+
+        // --- REDIMENSIONNEMENT ---
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            needsRender = true;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        // --- GESTION DES EVENEMENTS (Souris & Tactile) ---
+        
+        function applyZoom(zoomFactor, pointerX, pointerY) {
+            // Position du pointeur dans le monde virtuel avant le zoom
+            const wx = (pointerX - canvas.width / 2 - targetOffset.x) / targetZoom;
+            const wy = (pointerY - canvas.height / 2 - targetOffset.y) / targetZoom;
+
+            targetZoom *= zoomFactor;
+
+            // Réajuste l'offset pour que le point sous la souris reste fixe
+            targetOffset.x = pointerX - canvas.width / 2 - wx * targetZoom;
+            targetOffset.y = pointerY - canvas.height / 2 - wy * targetZoom;
+            needsRender = true;
+        }
+
+        window.addEventListener('wheel', (e) => {
+            if (!isAppStarted) return;
+            if (isAutoZooming) btnAutozoom.click(); 
+            
+            const zoomFactor = e.deltaY > 0 ? 0.85 : 1.15;
+            applyZoom(zoomFactor, e.clientX, e.clientY);
+        });
+
+        canvas.addEventListener('mousedown', (e) => {
+            if (!isAppStarted) return;
+            isDragging = true;
+            lastMouse = { x: e.clientX, y: e.clientY };
+            if (isAutoZooming) btnAutozoom.click();
+        });
+
+        window.addEventListener('mouseup', () => isDragging = false);
+        
+        window.addEventListener('mousemove', (e) => {
+            if (!isDragging || !isAppStarted) return;
+            const dx = e.clientX - lastMouse.x;
+            const dy = e.clientY - lastMouse.y;
+
+            targetOffset.x += dx;
+            targetOffset.y += dy;
+
+            lastMouse = { x: e.clientX, y: e.clientY };
+            needsRender = true;
+        });
+
+        canvas.addEventListener('touchstart', (e) => {
+            if (!isAppStarted) return;
+            if (isAutoZooming) btnAutozoom.click();
+
+            if (e.touches.length === 1) {
+                isDragging = true;
+                lastMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+            } else if (e.touches.length === 2) {
+                isDragging = false;
+                const t1 = e.touches[0];
+                const t2 = e.touches[1];
+                lastTouchDistance = Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY);
+            }
+        });
+
+        window.addEventListener('touchend', (e) => {
+            if (e.touches.length < 2) lastTouchDistance = null;
+            if (e.touches.length === 0) isDragging = false;
+        });
+
+        window.addEventListener('touchmove', (e) => {
+            if (!isAppStarted) return;
+            e.preventDefault();
+
+            if (e.touches.length === 1 && isDragging) {
+                const dx = e.touches[0].clientX - lastMouse.x;
+                const dy = e.touches[0].clientY - lastMouse.y;
+
+                targetOffset.x += dx;
+                targetOffset.y += dy;
+
+                lastMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                needsRender = true;
+            } else if (e.touches.length === 2) {
+                const t1 = e.touches[0];
+                const t2 = e.touches[1];
+                const dist = Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY);
+
+                if (lastTouchDistance) {
+                    const zoomFactor = dist / lastTouchDistance;
+                    const cx = (t1.clientX + t2.clientX) / 2;
+                    const cy = (t1.clientY + t2.clientY) / 2;
+                    applyZoom(zoomFactor, cx, cy);
+                }
+                lastTouchDistance = dist;
+            }
+        }, { passive: false });
+
+
+        // --- LOGIQUE FRACTALE (Algorithme de dessin ultra-optimisé) ---
+
+        function drawFractalTree(ctx, level, maxDepth, worldX, worldY, worldScale, worldAngle) {
+            if (level > maxDepth) return;
+
+            // 1. Calcul de la position à l'écran (Mathématiques directes = ultra rapide)
+            const screenX = (worldX * zoom) + canvas.width / 2 + offset.x;
+            const screenY = (worldY * zoom) + canvas.height / 2 + offset.y;
+            
+            // Taille affichée à l'écran
+            const drawnScale = worldScale * zoom;
+            const drawnSize = BASE_SIZE * drawnScale;
+            const screenRadius = BASE_SIZE * 0.6 * drawnScale;
+
+            // 2. Culling : Ne pas calculer ni dessiner ce qui est hors de l'écran
+            if (screenX + screenRadius < 0 || screenX - screenRadius > canvas.width ||
+                screenY + screenRadius < 0 || screenY - screenRadius > canvas.height) {
+                return; // Branche complètement invisible, on arrête la descente !
+            }
+
+            // 3. Limite de profondeur par taille : On ignore les très petites fleurs (boost de perfs)
+            const MIN_SIZE = 4;
+            const FADE_SIZE = 25; // Taille à partir de laquelle la fleur est totalement opaque
+            
+            if (drawnSize < MIN_SIZE) return; 
+
+            // 4. Dessin de la fleur actuelle 
+            // Limite réduite à 15x l'écran pour libérer la mémoire plus vite
+            const MAX_DRAWN_SIZE = canvas.width * 2;
+            if (drawnSize < MAX_DRAWN_SIZE) {
+                // OPTIMISATION 1 : Matrices directes au lieu de save() et restore() (Évite la saturation mémoire)
+                const cosA = Math.cos(worldAngle);
+                const sinA = Math.sin(worldAngle);
+                ctx.setTransform(drawnScale * cosA, drawnScale * sinA, -drawnScale * sinA, drawnScale * cosA, screenX, screenY);
+                
+                let currentAlpha = 1.0;
+
+                // Calcul de l'opacité pour une apparition en douceur (petites fleurs)
+                if (drawnSize < FADE_SIZE) {
+                    currentAlpha = (drawnSize - MIN_SIZE) / (FADE_SIZE - MIN_SIZE);
+                }
+                
+                // OPTIMISATION 2 : Remplacement de ctx.filter (qui bloque le GPU) par un fondu Alpha
+                // Comme le fond est noir, rendre la fleur transparente donne l'illusion parfaite qu'elle s'assombrit
+                const DARKEN_THRESHOLD = canvas.width * 0.2;
+                if (drawnSize > DARKEN_THRESHOLD) {
+                    currentAlpha = 1 - ((drawnSize - DARKEN_THRESHOLD) / (MAX_DRAWN_SIZE - DARKEN_THRESHOLD));
+                }
+                
+                // Sécurité pour garder l'opacité entre 0 et 1
+                ctx.globalAlpha = Math.max(0, Math.min(1, currentAlpha));
+                
+                // Utilisation exclusive du cache image (Accélération Matérielle GPU 100% active)
+                const emojiCanvas = prerenderedEmojis[level % prerenderedEmojis.length];
+                ctx.drawImage(emojiCanvas, -BASE_SIZE/2, -BASE_SIZE/2, BASE_SIZE, BASE_SIZE);
+                
+                // Réinitialisation ultra-rapide de la matrice (sans utiliser restore())
+                ctx.setTransform(1, 0, 0, 1, 0, 0);
+                ctx.globalAlpha = 1.0;
+            }
+
+            // --- Enfant au centre ---
+            const centerAngle = worldAngle + level * 0.1;
+            drawFractalTree(ctx, level + 1, maxDepth, worldX, worldY, worldScale * CHILD_RATIO, centerAngle);
+
+            // --- Enfants en couronne (Sur les pétales) ---
+            const numPetals = 5; 
+            const childRadius = BASE_SIZE * RADIUS_RATIO * worldScale;
+            
+            // OPTIMISATION 3 : Pré-calcul de la division Pi (évite des milliers de calculs par frame)
+            const angleStep = 6.28318530718 / numPetals; 
+
+            for (let i = 0; i < numPetals; i++) {
+                const localAngle = (i * angleStep) + level * 0.5;
+                const globalAngle = worldAngle + localAngle;
+                
+                // Position du pétale dans le monde
+                const childWorldX = worldX + Math.cos(globalAngle) * childRadius;
+                const childWorldY = worldY + Math.sin(globalAngle) * childRadius;
+                
+                // Angle de la fleur sur le pétale
+                const childWorldAngle = globalAngle + Math.PI / 2;
+
+                drawFractalTree(ctx, level + 1, maxDepth, childWorldX, childWorldY, worldScale * CHILD_RATIO, childWorldAngle);
+            }
+        }
+
+        // --- BOUCLE D'ANIMATION (Sur demande uniquement) ---
+        function render() {
+            let isMoving = false;
+
+            // Lissage du zoom
+            if (Math.abs(targetZoom - zoom) > 0.0001) {
+                zoom += (targetZoom - zoom) * 0.1;
+                isMoving = true;
+            } else {
+                zoom = targetZoom; // Verrouille la valeur précise
+            }
+
+            // Lissage des déplacements
+            if (Math.abs(targetOffset.x - offset.x) > 0.1 || Math.abs(targetOffset.y - offset.y) > 0.1) {
+                offset.x += (targetOffset.x - offset.x) * 0.1;
+                offset.y += (targetOffset.y - offset.y) * 0.1;
+                isMoving = true;
+            } else {
+                offset.x = targetOffset.x;
+                offset.y = targetOffset.y;
+            }
+
+            // Logique de l'auto-zoom
+            if (isAutoZooming && isAppStarted) {
+                targetZoom *= autoZoomSpeed; // Vitesse dynamique basée sur le curseur
+                
+                // Centre doucement la caméra pendant le voyage automatique
+                targetOffset.x *= 0.98;
+                targetOffset.y *= 0.98;
+                isMoving = true;
+            }
+
+            // S'il y a du mouvement, cela force la nécessité de rendre la frame suivante
+            if (isMoving) needsRender = true;
+
+            // --- OPTIMISATION ---
+            // Si rien n'a bougé, on skip le rendu complet (0 charge CPU/GPU)
+            if (!needsRender) {
+                requestAnimationFrame(render);
+                return;
+            }
+
+            // --- DÉBUT DU RENDU ---
+
+            // Activation du lissage haute qualité pour le rendu global
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+
+            // Rendu du fond global (couleur de base)
+            ctx.fillStyle = '#050010'; 
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Création du dégradé radial d'arrière-plan (sans offset dynamique pour garder un fond fixe ou léger décalage)
+            const gradient = ctx.createRadialGradient(
+                canvas.width/2 + offset.x, canvas.height/2 + offset.y, 0,
+                canvas.width/2 + offset.x, canvas.height/2 + offset.y, Math.max(canvas.width, canvas.height)
+            );
+            gradient.addColorStop(0, 'rgba(40, 10, 40, 0.5)');
+            gradient.addColorStop(1, 'rgba(5, 0, 16, 1)');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Lancement de l'algorithme récursif 
+            // (Profondeur max fixée à 200, Départ à X=0, Y=0, Scale=1, Angle=0)
+            drawFractalTree(ctx, 0, 200, 0, 0, 1, 0);
+
+            // Si on vient d'atteindre notre cible finale ce tour-ci, 
+            // le prochain tour n'aura pas besoin d'être redessiné
+            if (!isMoving) needsRender = false;
+
+            requestAnimationFrame(render);
+        }
+
+        // Lancement initial de la boucle
+        render();
+
+    </script>
+</body>
+</html>
